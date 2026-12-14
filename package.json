@@ -1,0 +1,14 @@
+{
+  "name": "mini-harness",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Evolving AI Agent Harness built from scratch (v0.1 -> v1.0)",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "start": "node --env-file=.env src/cli.ts",
+    "test:sse": "node --test tests/sse.test.ts"
+  }
+}

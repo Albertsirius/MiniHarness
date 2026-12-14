@@ -1,0 +1,11 @@
+# 严禁提交真实 API Key！
+.env
+.env.local
+
+# 依赖与构建产物
+node_modules/
+dist/
+
+# 运行时会话与日志
+.sessions/
+*.log
