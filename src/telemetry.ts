@@ -55,7 +55,16 @@ export class SessionTelemetry {
       // TODO: 计算 estimatedCostUsd =
       //   (cacheHitTokens * cacheHitInput + cacheMissTokens * cacheMissInput + completionTokens * output) / 1_000_000
       // TODO: 更新三个 cumulative* 累计值
-      void PRICE_PER_MILLION_USD;
+      if (usage.promptTokens > 0) {
+        cacheHitRate = usage.cacheHitTokens / usage.promptTokens;
+      }
+      estimatedCostUsd = (usage.cacheHitTokens * PRICE_PER_MILLION_USD.cacheHitInput 
+        + usage.cacheMissTokens * PRICE_PER_MILLION_USD.cacheMissInput 
+        + usage.completionTokens * PRICE_PER_MILLION_USD.output) 
+        / 1_000_000;
+      this.cumulativePromptTokens += usage.promptTokens;
+      this.cumulativeCompletionTokens += usage.completionTokens;
+      this.cumulativeCostUsd += estimatedCostUsd;  
     }
 
     const metrics: TurnMetrics = {

@@ -123,7 +123,22 @@ export class DeepSeekProvider implements LLMProvider {
     //
     // 检查 !response.ok 时，读取 await response.text() 并抛出清晰错误（含 HTTP 状态码与错误信息）。
     // 检查 !response.body 时抛出错误。
-
+    const response = await fetch(`${this.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${this.apiKey}`,
+      },
+      body: JSON.stringify(payload),
+      signal: params.signal,
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(`请求失败 (HTTP ${response.status}): ${errText}`);
+    }
+    if (!response.body) {
+      throw new Error("返回响应体为空 (response.body is null）");
+    }
     // TODO 2: 使用 `for await (const rawData of parseSSEStream(response.body))` 迭代每一帧 JSON：
     //   - JSON.parse(rawData) as DeepSeekStreamChunk
     //   - 如果 choice?.delta?.reasoning_content 有值 → yield { type: "thinking_delta", delta: ... }
@@ -131,15 +146,37 @@ export class DeepSeekProvider implements LLMProvider {
     //   - 如果 choice?.finish_reason 有值            → 记录 stopReason = mapFinishReason(...)
     //   - 如果 chunk.usage 存在                      → 组装 UsageStats 并 yield { type: "usage", usage }
 
+    let stopReason: StopReason = "end_turn";
+
+    for await (const rawData of parseSSEStream(response.body)) {
+      const chunk = JSON.parse(rawData) as DeepSeekStreamChunk;
+      const choice = chunk.choices?.[0];
+
+      if (choice?.delta?.reasoning_content) {
+        yield {type: "thinking_delta", delta: choice.delta.reasoning_content};
+      }
+
+      if (choice?.delta?.content) {
+        yield {type: "text_delta", delta: choice.delta.content}
+      }
+
+      if (choice?.finish_reason) {
+        stopReason = mapFinishReason(choice.finish_reason);
+      }
+
+      if (chunk.usage) {
+        const usage: UsageStats = {
+          promptTokens: chunk.usage.prompt_tokens ?? 0,
+          completionTokens: chunk.usage.completion_tokens ?? 0,
+          totalTokens: chunk.usage.total_tokens ?? 0,
+          cacheHitTokens: chunk.usage.prompt_cache_hit_tokens ?? 0,
+          cacheMissTokens: chunk.usage.prompt_cache_miss_tokens ?? 0,
+        };
+        yield {type: "usage", usage}; 
+      }
+    }
     // TODO 3: 流结束后，yield { type: "done", stopReason }
-
-    void payload;
-    void mapFinishReason;
-    void parseSSEStream;
-    // 保留此类型引用防止未使用警告（实现完可删）
-    const _hint: UsageStats | null = null;
-    void _hint;
-
-    throw new Error("TODO: 请完成 src/providers/deepseek.ts 中的 stream() 实现！");
+    yield {type: "done", stopReason};
+    
   }
 }

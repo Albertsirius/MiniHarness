@@ -29,24 +29,47 @@ export async function* parseSSEStream(
 
       // TODO 1: 使用 decoder.decode(value, { stream: true }) 将字节块安全解码并追加到 buffer
       // （提示：必须传 { stream: true }，否则跨 chunk 劈开的中文 UTF-8 字节会变成乱码 ！）
-
+      buffer += decoder.decode(value, {stream: true});
       // TODO 2: 按行切分 buffer（兼容 \r\n 和 \n），注意保留最后一条可能不完整的残行回到 buffer！
       // 例如：
       //   const lines = buffer.split(/\r?\n/);
       //   buffer = lines.pop() ?? "";
-
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop() ?? "";
       // TODO 3: 遍历完整行：
       //   - 忽略空行与以 ":" 开头的 SSE 心跳注释行（DeepSeek 高峰期会发送 ": keep-alive"！）
       //   - 仅处理以 "data:" 开头的行，去掉 "data:" 前缀并 trim()
       //   - 如果 payload === "[DONE]"，直接 return 结束生成器
       //   - 否则 yield payload（供上层 JSON.parse 解析）
-      void value;
-      throw new Error("TODO: 请完成 src/sse.ts 中的 parseSSEStream 实现！");
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (trimmed === "" || trimmed.startsWith(":")) {
+          continue;
+        }
+        if (!trimmed.startsWith("data:")) {
+          continue;
+        }
+        const payload = trimmed.slice(5).trim();
+        if (payload === "") {
+          continue;
+        }
+        if (payload === "[DONE]") {
+          return;
+        }
+        yield payload;
+      }
     }
 
     // TODO 4: 循环结束后，如果 buffer 里仍有残留的完整 "data:" 行，也别漏掉处理！
-    void buffer;
-  } finally {
+    const trimmed = buffer.trim();
+    if (trimmed.startsWith("data:")) {
+      const payload = trimmed.slice(5).trim();
+      if (payload !== "" && payload !== "[DONE]") {
+        yield payload;
+      }
+    }
+    //void buffer;
+  } finally { 
     reader.releaseLock();
   }
 }
